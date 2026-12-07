@@ -122,8 +122,8 @@ ldap_client = connect_ldap_client(
 
 # Get the LDAP accounts.
 ldap_accounts = {
-    name.lower(): attributes for name, attributes in ldap_client.getLdap().items()
-    if name.lower() not in config['exclude']
+    name: attributes for name, attributes in ldap_client.getLdap().items()
+    if name not in config['exclude']
 }
 
 # Create the ZAP client.
@@ -163,26 +163,27 @@ accounts_to_create = {
 }
 
 accounts_to_update = {
-    name: {'id': zap_accounts[name]['id']} | attributes
+    name.lower(): {'id': zap_accounts[name]['id']} | attributes
     for name, attributes in {
-        name: {
+        name.lower(): {
             attribute_k: attribute_v
             for attribute_k, attribute_v in attributes.items()
-            if attribute_k not in zap_accounts[name] or
-               attribute_v != zap_accounts[name][attribute_k] and
+            if attribute_k not in zap_accounts[name.lower()] or
+               attribute_v != zap_accounts[name.lower()][attribute_k] and
                attribute_k != 'zimbraId' and
                (attribute_k == 'sn' or attribute_v)
         }
         for name, attributes in transformed_ldap_accounts.items()
-        if name in zap_accounts and
-           zap_accounts[name]['zimbraAccountStatus'] != 'closed'
+        if name.lower() in zap_accounts and \
+           zap_accounts[name.lower()].get('zimbraAccountStatus', 'active') != 'closed'
     }.items() if len(attributes) > 0
 }
 
+ldap_names = {n.lower() for n in transformed_ldap_accounts}
 accounts_to_close = {
-    name: {'id': attributes['id']} for name, attributes in zap_accounts.items()
-    if name not in transformed_ldap_accounts and
-       attributes['zimbraAccountStatus'] != 'closed'
+    name.lower(): {'id': attributes['id']} for name, attributes in zap_accounts.items()
+    if name.lower() not in ldap_names and
+       attributes.get('zimbraAccountStatus', 'active') != 'closed'
 }
 
 logging.info(f'{len(accounts_to_create)} accounts to create')
